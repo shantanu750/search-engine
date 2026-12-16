@@ -3,14 +3,14 @@ package com.shantanu.search.crawler;
 import com.shantanu.search.entity.CrawlQueue;
 import com.shantanu.search.repository.CrawlQueueRepository;
 import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
-/**
- * YOUR PIECE. The queue of URLs waiting to be crawled, stored in the crawl_queue table
- * so a crawl can stop and resume. Many crawler threads will call this at the same time.
- */
+/** The crawl queue, stored in crawl_queue so a crawl can stop and resume. Safe for many threads. */
 @Component
 public class UrlFrontier {
+
+    private static final int MAX_CLAIM_ATTEMPTS = 20;
 
     private final CrawlQueueRepository queue;
 
@@ -18,36 +18,59 @@ public class UrlFrontier {
         this.queue = queue;
     }
 
-    /**
-     * Add a URL to the queue unless this job has seen it before.
-     * Hints: normalize it, hash it with Hashing.sha256Hex, and rely on the unique
-     * constraint (job_id, url_hash) or an exists-check. Return true only if newly added.
-     */
+    /** Adds a URL unless this job has already seen it. True only if it was newly added. */
     public boolean offer(long jobId, String url, int depth) {
-        throw new UnsupportedOperationException("TODO");
+        Optional<String> normalized = UrlNormalizer.normalize(null, url);
+        if (normalized.isEmpty()) return false;
+        String hash = Hashing.sha256Hex(normalized.get());
+        if (queue.existsByJobIdAndUrlHash(jobId, hash)) return false;
+
+        CrawlQueue row = new CrawlQueue();
+        row.setJobId(jobId);
+        row.setUrl(normalized.get());
+        row.setUrlHash(hash);
+        row.setDepth(depth);
+        row.setStatus("PENDING");
+        row.setRetryCount(0);
+        try {
+            queue.saveAndFlush(row);
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            return false; // another thread inserted it first; uq_queue (job_id, url_hash) protects us
+        }
     }
 
     /**
-     * Take one PENDING row and mark it IN_PROGRESS. Two threads must never get the same row.
-     * Hint: Oracle supports SELECT ... FETCH FIRST 1 ROW ONLY FOR UPDATE SKIP LOCKED,
-     * inside a transaction (look up @Transactional and native queries in Spring Data).
+     * Takes one PENDING row and marks it IN_PROGRESS. Two threads can pick the same candidate,
+     * but the atomic UPDATE ... WHERE status = 'PENDING' succeeds for only one of them.
+     * Empty means nothing PENDING right now (rows may still be IN_PROGRESS elsewhere).
      */
     public Optional<CrawlQueue> claimNext(long jobId) {
-        throw new UnsupportedOperationException("TODO");
+        for (int attempt = 0; attempt < MAX_CLAIM_ATTEMPTS; attempt++) {
+            Optional<CrawlQueue> candidate =
+                    queue.findFirstByJobIdAndStatusOrderByDepthAscIdAsc(jobId, "PENDING");
+            if (candidate.isEmpty()) return Optional.empty();
+            CrawlQueue row = candidate.get();
+            if (queue.claim(row.getId()) == 1) {
+                row.setStatus("IN_PROGRESS");
+                return Optional.of(row);
+            }
+            // lost the race for this row: try the next one
+        }
+        return Optional.empty();
     }
 
-    /** Mark the row DONE. */
     public void markDone(long queueId) {
-        throw new UnsupportedOperationException("TODO");
+        queue.markDone(queueId);
     }
 
-    /** Add 1 to retry_count; back to PENDING if retry_count < 3, otherwise FAILED. */
+    /** Adds 1 to retry_count; back to PENDING if under 3 attempts, otherwise FAILED. */
     public void markFailed(long queueId) {
-        throw new UnsupportedOperationException("TODO");
+        queue.markFailed(queueId);
     }
 
-    /** After a crash or restart: move IN_PROGRESS rows back to PENDING so the crawl can resume. */
+    /** After a crash or restart: IN_PROGRESS rows go back to PENDING so the crawl resumes. */
     public void recoverStuck(long jobId) {
-        throw new UnsupportedOperationException("TODO");
+        queue.recoverStuck(jobId);
     }
 }

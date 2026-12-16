@@ -12,3 +12,6 @@ Package root: com.shantanu.search. Backend in backend/, frontend in frontend/.
 ## Current state
 Batch 1 skeleton exists: Flyway V1 schema, SecurityConfig (permitAll for now), stub /api/v1/search,
 docker-compose, React search page. Missing from Batch 1: JPA entities and tests.
+
+## Ports (an older project, RedisX, runs in Docker on this Mac: never stop or change it)
+Oracle 1522, backend 8081, frontend 5174, Redis 6379. Avoid 1521, 6380, 8080, 5173.
