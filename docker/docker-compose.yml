@@ -1,7 +1,7 @@
 services:
   oracle:
     image: gvenzl/oracle-xe:21-slim
-    ports: ["1521:1521"]
+    ports: ["1522:1521"]
     environment:
       ORACLE_PASSWORD: oracle123
       APP_USER: search
