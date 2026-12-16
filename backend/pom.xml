@@ -99,11 +99,7 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-		<dependency>
-		<groupId>org.flywaydb</groupId>
-		<artifactId>flyway-database-oracle</artifactId>
-	</dependency>
-	</dependencies>
+		</dependencies>
 
 	<build>
 		<plugins>
