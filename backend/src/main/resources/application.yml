@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: search
+  datasource:
+    url: jdbc:oracle:thin:@//localhost:1521/XEPDB1
+    username: search
+    password: search123
+    driver-class-name: oracle.jdbc.OracleDriver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+server:
+  port: 8080

@@ -1,0 +1,8 @@
+{
+  "name": "frontend",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build" },
+  "dependencies": { "axios": "latest", "react": "latest", "react-dom": "latest" },
+  "devDependencies": { "@vitejs/plugin-react": "latest", "vite": "latest" }
+}
