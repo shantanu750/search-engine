@@ -17,10 +17,12 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-/** Custom inverted-index SearchEngine backed by Oracle and ranked with Okapi BM25. */
+/** Custom inverted-index SearchEngine backed by Oracle and ranked with Okapi BM25 + PageRank. */
 @Primary
 @Service
 public class OracleIndexEngine implements SearchEngine {
+
+    private static final double PAGERANK_WEIGHT = 0.2;
 
     private final TextAnalyzer analyzer;
     private final Bm25Scorer scorer;
@@ -79,7 +81,7 @@ public class OracleIndexEngine implements SearchEngine {
         List<String> termList = new ArrayList<>(stemmedTerms);
         String placeholders = String.join(",", Collections.nCopies(termList.size(), "?"));
         StringBuilder sql = new StringBuilder(
-                "SELECT t.doc_freq, p.page_id, p.term_freq, p.in_title, pg.doc_length "
+                "SELECT t.doc_freq, p.page_id, p.term_freq, p.in_title, pg.doc_length, NVL(pg.pagerank, 0) AS pagerank "
                         + "FROM term t "
                         + "JOIN posting p ON p.term_id = t.term_id "
                         + "JOIN page pg ON pg.page_id = p.page_id "
@@ -95,7 +97,8 @@ public class OracleIndexEngine implements SearchEngine {
             params.add(lang.trim().toLowerCase(Locale.ROOT));
         }
 
-        Map<Long, Double> scores = new HashMap<>();
+        Map<Long, Double> bm25Scores = new HashMap<>();
+        Map<Long, Double> pageRanks = new HashMap<>();
         jdbc.query(sql.toString(), rs -> {
             long pageId = rs.getLong("page_id");
             long tf = rs.getLong("term_freq");
@@ -103,16 +106,21 @@ public class OracleIndexEngine implements SearchEngine {
             long dl = rs.getLong("doc_length");
             boolean inTitle = "Y".equalsIgnoreCase(rs.getString("in_title"));
             double s = scorer.termScore(tf, dl, avgDl, totalDocs, df, inTitle);
-            scores.merge(pageId, s, Double::sum);
+            bm25Scores.merge(pageId, s, Double::sum);
+            pageRanks.putIfAbsent(pageId, rs.getDouble("pagerank"));
         }, params.toArray());
 
-        long totalHits = scores.size();
+        long totalHits = bm25Scores.size();
         if (totalHits == 0) {
             return new SearchResponse(query, List.of(), 0, elapsedMs(startNs));
         }
 
-        List<ScoredDoc> ranked = new ArrayList<>(scores.size());
-        scores.forEach((id, sc) -> ranked.add(new ScoredDoc(id, sc)));
+        List<ScoredDoc> ranked = new ArrayList<>(bm25Scores.size());
+        bm25Scores.forEach((id, bm25) -> {
+            double pr = pageRanks.getOrDefault(id, 0.0);
+            double blended = bm25 * (1.0 + PAGERANK_WEIGHT * Math.log1p(pr * totalDocs));
+            ranked.add(new ScoredDoc(id, blended));
+        });
         ranked.sort((a, b) -> {
             int cmp = Double.compare(b.score(), a.score());
             return cmp != 0 ? cmp : Long.compare(a.pageId(), b.pageId());

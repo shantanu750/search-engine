@@ -1,5 +1,7 @@
 package com.shantanu.search.controller;
 
+import com.shantanu.search.engine.PageRankService;
+import com.shantanu.search.engine.SearchCacheService;
 import com.shantanu.search.entity.IndexStats;
 import com.shantanu.search.index.InvertedIndexer;
 import com.shantanu.search.repository.IndexStatsRepository;
@@ -15,15 +17,32 @@ public class IndexController {
 
     private final InvertedIndexer indexer;
     private final IndexStatsRepository statsRepo;
+    private final PageRankService pageRankService;
+    private final SearchCacheService cache;
 
-    public IndexController(InvertedIndexer indexer, IndexStatsRepository statsRepo) {
+    public IndexController(
+            InvertedIndexer indexer,
+            IndexStatsRepository statsRepo,
+            PageRankService pageRankService,
+            SearchCacheService cache) {
         this.indexer = indexer;
         this.statsRepo = statsRepo;
+        this.pageRankService = pageRankService;
+        this.cache = cache;
     }
 
     @PostMapping("/rebuild")
     public InvertedIndexer.IndexResult rebuild() {
-        return indexer.indexAllPages();
+        InvertedIndexer.IndexResult res = indexer.indexAllPages();
+        cache.evictAll();
+        return res;
+    }
+
+    @PostMapping("/pagerank")
+    public PageRankService.PageRankResult recomputePageRank() {
+        PageRankService.PageRankResult res = pageRankService.recompute();
+        cache.evictAll();
+        return res;
     }
 
     @GetMapping("/stats")
