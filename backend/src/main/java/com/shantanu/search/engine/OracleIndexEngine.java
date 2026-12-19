@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.context.annotation.Primary;
@@ -46,6 +47,11 @@ public class OracleIndexEngine implements SearchEngine {
 
     @Override
     public SearchResponse search(String query, int page, int size) {
+        return search(query, page, size, null, null);
+    }
+
+    @Override
+    public SearchResponse search(String query, int page, int size, String domain, String lang) {
         long startNs = System.nanoTime();
         int safePage = Math.max(0, page);
         int safeSize = Math.min(50, Math.max(1, size));
@@ -72,14 +78,25 @@ public class OracleIndexEngine implements SearchEngine {
         // Phase 1: score candidate pages without reading CLOB content
         List<String> termList = new ArrayList<>(stemmedTerms);
         String placeholders = String.join(",", Collections.nCopies(termList.size(), "?"));
-        String scoreSql = "SELECT t.doc_freq, p.page_id, p.term_freq, p.in_title, pg.doc_length "
-                + "FROM term t "
-                + "JOIN posting p ON p.term_id = t.term_id "
-                + "JOIN page pg ON pg.page_id = p.page_id "
-                + "WHERE pg.is_deleted = 'N' AND t.term IN (" + placeholders + ")";
+        StringBuilder sql = new StringBuilder(
+                "SELECT t.doc_freq, p.page_id, p.term_freq, p.in_title, pg.doc_length "
+                        + "FROM term t "
+                        + "JOIN posting p ON p.term_id = t.term_id "
+                        + "JOIN page pg ON pg.page_id = p.page_id "
+                        + "WHERE pg.is_deleted = 'N' AND t.term IN (" + placeholders + ")");
+
+        List<Object> params = new ArrayList<>(termList);
+        if (domain != null && !domain.isBlank()) {
+            sql.append(" AND LOWER(pg.url) LIKE ?");
+            params.add("%://" + domain.trim().toLowerCase(Locale.ROOT) + "%");
+        }
+        if (lang != null && !lang.isBlank()) {
+            sql.append(" AND LOWER(pg.lang) = ?");
+            params.add(lang.trim().toLowerCase(Locale.ROOT));
+        }
 
         Map<Long, Double> scores = new HashMap<>();
-        jdbc.query(scoreSql, rs -> {
+        jdbc.query(sql.toString(), rs -> {
             long pageId = rs.getLong("page_id");
             long tf = rs.getLong("term_freq");
             long df = rs.getLong("doc_freq");
@@ -87,7 +104,7 @@ public class OracleIndexEngine implements SearchEngine {
             boolean inTitle = "Y".equalsIgnoreCase(rs.getString("in_title"));
             double s = scorer.termScore(tf, dl, avgDl, totalDocs, df, inTitle);
             scores.merge(pageId, s, Double::sum);
-        }, termList.toArray());
+        }, params.toArray());
 
         long totalHits = scores.size();
         if (totalHits == 0) {

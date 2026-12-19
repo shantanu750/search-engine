@@ -1,10 +1,11 @@
 package com.shantanu.search.engine;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
-/** Builds a ~200-character preview centered around the first matching query term. */
+/** Builds a ~200-character preview centered around the densest match of query terms. */
 @Component
 public class SnippetGenerator {
 
@@ -16,18 +17,46 @@ public class SnippetGenerator {
         if (clean.length() <= WINDOW) return clean;
 
         String lower = clean.toLowerCase(Locale.ROOT);
-        int hit = -1;
+        List<String> terms = new ArrayList<>();
         if (queryTerms != null) {
-            for (String term : queryTerms) {
-                if (term == null || term.isBlank()) continue;
-                int idx = lower.indexOf(term.toLowerCase(Locale.ROOT));
-                if (idx >= 0 && (hit < 0 || idx < hit)) {
-                    hit = idx;
+            for (String t : queryTerms) {
+                if (t != null && t.length() >= 2) {
+                    String norm = t.toLowerCase(Locale.ROOT);
+                    if (!terms.contains(norm)) terms.add(norm);
                 }
             }
         }
 
-        int start = (hit < 0) ? 0 : Math.max(0, hit - WINDOW / 3);
+        int bestPos = -1;
+        int bestScore = -1;
+
+        for (String term : terms) {
+            int idx = lower.indexOf(term);
+            int checks = 0;
+            while (idx >= 0 && checks < 5) {
+                int wStart = Math.max(0, idx - WINDOW / 3);
+                int wEnd = Math.min(lower.length(), wStart + WINDOW);
+                String window = lower.substring(wStart, wEnd);
+
+                int distinctHits = 0;
+                int specificity = 0;
+                for (String qt : terms) {
+                    if (window.contains(qt)) {
+                        distinctHits++;
+                        specificity += qt.length();
+                    }
+                }
+                int score = distinctHits * 100 + specificity;
+                if (score > bestScore || (score == bestScore && (bestPos < 0 || idx < bestPos))) {
+                    bestScore = score;
+                    bestPos = idx;
+                }
+                idx = lower.indexOf(term, idx + term.length());
+                checks++;
+            }
+        }
+
+        int start = (bestPos < 0) ? 0 : Math.max(0, bestPos - WINDOW / 3);
         int end = Math.min(clean.length(), start + WINDOW);
 
         if (start > 0) {
