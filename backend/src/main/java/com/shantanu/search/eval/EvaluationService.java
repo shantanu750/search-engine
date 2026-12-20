@@ -61,6 +61,20 @@ public class EvaluationService {
         return judgmentRepo.save(rj);
     }
 
+    public Map<String, Object> poolCandidates(String queryText, int k) {
+        int safeK = Math.max(1, Math.min(20, k));
+        SearchResponse oracleRes = oracleEngine.search(queryText, 0, safeK);
+        SearchResponse luceneRes = luceneEngine.search(queryText, 0, safeK);
+        Map<Long, ResultItem> union = new java.util.LinkedHashMap<>();
+        for (ResultItem item : oracleRes.results()) union.putIfAbsent(item.pageId(), item);
+        for (ResultItem item : luceneRes.results()) union.putIfAbsent(item.pageId(), item);
+        return Map.of(
+                "query", queryText,
+                "oracleIds", oracleRes.results().stream().map(ResultItem::pageId).toList(),
+                "luceneIds", luceneRes.results().stream().map(ResultItem::pageId).toList(),
+                "pool", new ArrayList<>(union.values()));
+    }
+
     public ComparisonReport compareEngines(int k) {
         int safeK = Math.max(1, Math.min(50, k));
         EngineReport oracle = evaluate("oracle_bm25", oracleEngine, safeK);

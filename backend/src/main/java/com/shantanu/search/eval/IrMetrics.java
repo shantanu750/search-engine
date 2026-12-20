@@ -46,6 +46,17 @@ public final class IrMetrics {
         return 0.0;
     }
 
+    public static double precisionAtK(List<Long> rankedPageIds, Map<Long, Integer> grades, int k) {
+        if (grades == null || grades.isEmpty() || k <= 0) return 0.0;
+        int limit = Math.min(k, rankedPageIds.size());
+        if (limit == 0) return 0.0;
+        int hits = 0;
+        for (int i = 0; i < limit; i++) {
+            if (grades.getOrDefault(rankedPageIds.get(i), 0) >= 1) hits++;
+        }
+        return (double) hits / k;
+    }
+
     public static long percentile(List<Long> values, double p) {
         if (values == null || values.isEmpty()) return 0L;
         List<Long> sorted = new ArrayList<>(values);

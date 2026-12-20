@@ -34,6 +34,13 @@ public class EvaluationController {
                 "grade", saved.getGrade());
     }
 
+    @GetMapping("/pool")
+    public Map<String, Object> pool(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "5") int k) {
+        return evalService.poolCandidates(q, k);
+    }
+
     @GetMapping("/compare")
     public EvaluationService.ComparisonReport compare(@RequestParam(defaultValue = "10") int k) {
         return evalService.compareEngines(k);
