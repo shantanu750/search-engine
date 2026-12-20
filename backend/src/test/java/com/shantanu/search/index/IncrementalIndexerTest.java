@@ -8,6 +8,9 @@ import com.shantanu.search.repository.PageRepository;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,10 +41,8 @@ class IncrementalIndexerTest {
         long p1 = savePage("inc-1", "Spring Boot Incremental Indexing Guide");
         long p2 = savePage("inc-2", "Oracle Database Batch Transactions");
 
-        // Index first page directly
         indexer.indexPage(pageRepo.findById(p1).orElseThrow());
 
-        // Incremental batch starting just before p1 should skip p1 and index p2
         InvertedIndexer.IncrementalResult res = indexer.indexUnindexedBatch(50, p1 - 1);
         assertTrue(res.pagesIndexed() >= 1);
         assertEquals(0L, res.remainingUnindexed());
@@ -51,9 +52,26 @@ class IncrementalIndexerTest {
         assertNotNull(p2Postings);
         assertTrue(p2Postings > 0);
 
-        // Second call finds nothing new
         InvertedIndexer.IncrementalResult res2 = indexer.indexUnindexedBatch(50, p1 - 1);
         assertEquals(0, res2.pagesIndexed());
+    }
+
+    @Test
+    void concurrentIncrementalCallsDoNotCollideOnSamePage() throws Exception {
+        long p1 = savePage("conc-1", "Concurrent Oracle inverted index lock verification");
+        long p2 = savePage("conc-2", "Concurrent batch safety with ReentrantLock");
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<InvertedIndexer.IncrementalResult> f1 =
+                    pool.submit(() -> indexer.indexUnindexedBatch(50, p1 - 1));
+            Future<InvertedIndexer.IncrementalResult> f2 =
+                    pool.submit(() -> indexer.indexUnindexedBatch(50, p1 - 1));
+            int totalIndexed = f1.get().pagesIndexed() + f2.get().pagesIndexed();
+            assertEquals(2, totalIndexed);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private long savePage(String slug, String content) {

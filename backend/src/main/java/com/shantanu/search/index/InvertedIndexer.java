@@ -10,10 +10,12 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,7 @@ public class InvertedIndexer {
     private final IndexStatsRepository statsRepo;
     private final TransactionTemplate txTemplate;
     private final Map<String, Long> termCache = new ConcurrentHashMap<>();
+    private final ReentrantLock indexLock = new ReentrantLock();
 
     public record IndexResult(int pagesIndexed, long totalDocs, double avgDocLength, long durationMs) {}
 
@@ -73,12 +76,12 @@ public class InvertedIndexer {
         }
 
         List<TextAnalyzer.Token> bodyTokens = analyzer.analyze(page.getContent());
-        Map<String, List<Integer>> termPositions = new LinkedHashMap<>();
+        Map<String, Set<Integer>> termPositions = new LinkedHashMap<>();
         for (TextAnalyzer.Token t : bodyTokens) {
-            termPositions.computeIfAbsent(t.term(), k -> new ArrayList<>()).add(t.position());
+            termPositions.computeIfAbsent(t.term(), k -> new LinkedHashSet<>()).add(t.position());
         }
         for (String titleTerm : titleTerms) {
-            termPositions.computeIfAbsent(titleTerm, k -> List.of());
+            termPositions.computeIfAbsent(titleTerm, k -> Set.of());
         }
 
         jdbc.update("DELETE FROM posting_position WHERE page_id = ?", pageId);
@@ -94,14 +97,14 @@ public class InvertedIndexer {
         List<PostingRow> postings = new ArrayList<>(termPositions.size());
         List<PositionRow> positions = new ArrayList<>(bodyTokens.size());
 
-        for (Map.Entry<String, List<Integer>> entry : termPositions.entrySet()) {
+        for (Map.Entry<String, Set<Integer>> entry : termPositions.entrySet()) {
             Long termId = termIds.get(entry.getKey());
             if (termId == null) continue;
-            List<Integer> posList = entry.getValue();
-            long tf = posList.isEmpty() ? 1L : posList.size();
+            Set<Integer> posSet = entry.getValue();
+            long tf = posSet.isEmpty() ? 1L : posSet.size();
             String inTitle = titleTerms.contains(entry.getKey()) ? "Y" : "N";
             postings.add(new PostingRow(termId, pageId, tf, inTitle));
-            for (int pos : posList) {
+            for (int pos : posSet) {
                 positions.add(new PositionRow(termId, pageId, pos));
             }
         }
@@ -148,73 +151,83 @@ public class InvertedIndexer {
 
     /** Indexes all non-deleted pages in batches of 100 and refreshes global index statistics. */
     public IndexResult indexAllPages() {
-        long start = System.currentTimeMillis();
-        int indexed = 0;
-        int pageNum = 0;
-        while (true) {
-            var slice = pageRepo.findAll(PageRequest.of(pageNum++, 100));
-            if (slice.isEmpty()) break;
-            for (Page p : slice.getContent()) {
-                if (!"Y".equalsIgnoreCase(p.getIsDeleted())) {
-                    txTemplate.executeWithoutResult(status -> indexPageInternal(p));
-                    indexed++;
+        indexLock.lock();
+        try {
+            long start = System.currentTimeMillis();
+            int indexed = 0;
+            int pageNum = 0;
+            while (true) {
+                var slice = pageRepo.findAll(PageRequest.of(pageNum++, 100));
+                if (slice.isEmpty()) break;
+                for (Page p : slice.getContent()) {
+                    if (!"Y".equalsIgnoreCase(p.getIsDeleted())) {
+                        txTemplate.executeWithoutResult(status -> indexPageInternal(p));
+                        indexed++;
+                    }
                 }
+                if (!slice.hasNext()) break;
             }
-            if (!slice.hasNext()) break;
+            IndexStats stats = refreshStats();
+            return new IndexResult(
+                    indexed,
+                    stats.getTotalDocs() == null ? 0L : stats.getTotalDocs(),
+                    stats.getAvgDocLength() == null ? 0.0 : stats.getAvgDocLength(),
+                    System.currentTimeMillis() - start);
+        } finally {
+            indexLock.unlock();
         }
-        IndexStats stats = refreshStats();
-        return new IndexResult(
-                indexed,
-                stats.getTotalDocs() == null ? 0L : stats.getTotalDocs(),
-                stats.getAvgDocLength() == null ? 0.0 : stats.getAvgDocLength(),
-                System.currentTimeMillis() - start);
     }
 
     /**
      * Incrementally indexes up to batchSize non-deleted, non-empty pages that have no postings yet.
-     * Safe to interrupt and resume; call refreshStats() once after all batches complete.
+     * Serialized with indexLock so overlapping calls never race on the same page_id.
      */
     public IncrementalResult indexUnindexedBatch(int batchSize, long afterPageId) {
-        long start = System.currentTimeMillis();
-        int safeBatch = Math.min(1000, Math.max(1, batchSize));
+        indexLock.lock();
+        try {
+            long start = System.currentTimeMillis();
+            int safeBatch = Math.min(1000, Math.max(1, batchSize));
 
-        List<Long> pageIds = jdbc.queryForList(
-                "SELECT pg.page_id FROM page pg "
-                        + "WHERE pg.is_deleted = 'N' "
-                        + "AND pg.content IS NOT NULL "
-                        + "AND DBMS_LOB.GETLENGTH(pg.content) > 0 "
-                        + "AND pg.page_id > ? "
-                        + "AND NOT EXISTS (SELECT 1 FROM posting p WHERE p.page_id = pg.page_id) "
-                        + "ORDER BY pg.page_id ASC "
-                        + "FETCH FIRST ? ROWS ONLY",
-                Long.class,
-                afterPageId,
-                safeBatch);
+            List<Long> pageIds = jdbc.queryForList(
+                    "SELECT pg.page_id FROM page pg "
+                            + "WHERE pg.is_deleted = 'N' "
+                            + "AND pg.content IS NOT NULL "
+                            + "AND DBMS_LOB.GETLENGTH(pg.content) > 0 "
+                            + "AND pg.page_id > ? "
+                            + "AND NOT EXISTS (SELECT 1 FROM posting p WHERE p.page_id = pg.page_id) "
+                            + "ORDER BY pg.page_id ASC "
+                            + "FETCH FIRST ? ROWS ONLY",
+                    Long.class,
+                    afterPageId,
+                    safeBatch);
 
-        int indexed = 0;
-        long lastId = afterPageId;
-        if (!pageIds.isEmpty()) {
-            List<Page> pages = new ArrayList<>(pageRepo.findAllById(pageIds));
-            pages.sort(Comparator.comparingLong(Page::getId));
-            for (Page p : pages) {
-                txTemplate.executeWithoutResult(status -> indexPageInternal(p));
-                indexed++;
-                lastId = p.getId();
+            int indexed = 0;
+            long lastId = afterPageId;
+            if (!pageIds.isEmpty()) {
+                List<Page> pages = new ArrayList<>(pageRepo.findAllById(pageIds));
+                pages.sort(Comparator.comparingLong(Page::getId));
+                for (Page p : pages) {
+                    txTemplate.executeWithoutResult(status -> indexPageInternal(p));
+                    indexed++;
+                    lastId = p.getId();
+                }
             }
+
+            Long remainingObj = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM page pg "
+                            + "WHERE pg.is_deleted = 'N' "
+                            + "AND pg.content IS NOT NULL "
+                            + "AND DBMS_LOB.GETLENGTH(pg.content) > 0 "
+                            + "AND pg.page_id > ? "
+                            + "AND NOT EXISTS (SELECT 1 FROM posting p WHERE p.page_id = pg.page_id)",
+                    Long.class,
+                    lastId);
+            long remaining = remainingObj == null ? 0L : remainingObj;
+
+            return new IncrementalResult(indexed, lastId, remaining, System.currentTimeMillis() - start);
+        } finally {
+            indexLock.unlock();
         }
-
-        Long remainingObj = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM page pg "
-                        + "WHERE pg.is_deleted = 'N' "
-                        + "AND pg.content IS NOT NULL "
-                        + "AND DBMS_LOB.GETLENGTH(pg.content) > 0 "
-                        + "AND pg.page_id > ? "
-                        + "AND NOT EXISTS (SELECT 1 FROM posting p WHERE p.page_id = pg.page_id)",
-                Long.class,
-                lastId);
-        long remaining = remainingObj == null ? 0L : remainingObj;
-
-        return new IncrementalResult(indexed, lastId, remaining, System.currentTimeMillis() - start);
     }
 
     private Map<String, Long> resolveTermIds(Set<String> terms) {
