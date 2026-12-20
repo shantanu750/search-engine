@@ -1,0 +1,827 @@
+{
+  "label": "after",
+  "timestamp": "2026-12-20T19:10:15",
+  "overall": {
+    "count": 35,
+    "p50Ms": 58.4,
+    "p95Ms": 121.8,
+    "p99Ms": 153.0,
+    "maxMs": 153.0
+  },
+  "categories": {
+    "single_term": {
+      "count": 8,
+      "p50Ms": 35.7,
+      "p95Ms": 99.8,
+      "p99Ms": 99.8,
+      "maxMs": 99.8,
+      "queries": [
+        {
+          "q": "actuator",
+          "domain": null,
+          "status": 200,
+          "httpMs": 35.7,
+          "tookMs": 24,
+          "totalHits": 1013
+        },
+        {
+          "q": "flyway",
+          "domain": null,
+          "status": 200,
+          "httpMs": 27.9,
+          "tookMs": 18,
+          "totalHits": 406
+        },
+        {
+          "q": "dockerfile",
+          "domain": null,
+          "status": 200,
+          "httpMs": 43.1,
+          "tookMs": 35,
+          "totalHits": 670
+        },
+        {
+          "q": "lucene",
+          "domain": null,
+          "status": 200,
+          "httpMs": 99.8,
+          "tookMs": 91,
+          "totalHits": 6003
+        },
+        {
+          "q": "javadoc",
+          "domain": null,
+          "status": 200,
+          "httpMs": 29.8,
+          "tookMs": 21,
+          "totalHits": 2184
+        },
+        {
+          "q": "maven",
+          "domain": null,
+          "status": 200,
+          "httpMs": 42.8,
+          "tookMs": 33,
+          "totalHits": 5904
+        },
+        {
+          "q": "tomcat",
+          "domain": null,
+          "status": 200,
+          "httpMs": 18.8,
+          "tookMs": 11,
+          "totalHits": 649
+        },
+        {
+          "q": "servlet",
+          "domain": null,
+          "status": 200,
+          "httpMs": 80.4,
+          "tookMs": 69,
+          "totalHits": 1056
+        }
+      ]
+    },
+    "multi_term": {
+      "count": 8,
+      "p50Ms": 60.0,
+      "p95Ms": 121.8,
+      "p99Ms": 121.8,
+      "maxMs": 121.8,
+      "queries": [
+        {
+          "q": "spring boot actuator",
+          "domain": null,
+          "status": 200,
+          "httpMs": 68.6,
+          "tookMs": 61,
+          "totalHits": 5763
+        },
+        {
+          "q": "spring data jpa",
+          "domain": null,
+          "status": 200,
+          "httpMs": 64.1,
+          "tookMs": 56,
+          "totalHits": 8522
+        },
+        {
+          "q": "java virtual threads",
+          "domain": null,
+          "status": 200,
+          "httpMs": 86.8,
+          "tookMs": 79,
+          "totalHits": 16073
+        },
+        {
+          "q": "docker compose volumes",
+          "domain": null,
+          "status": 200,
+          "httpMs": 36.5,
+          "tookMs": 28,
+          "totalHits": 3853
+        },
+        {
+          "q": "maven dependency plugin",
+          "domain": null,
+          "status": 200,
+          "httpMs": 60.0,
+          "tookMs": 52,
+          "totalHits": 8534
+        },
+        {
+          "q": "lucene analyzer tokenizer",
+          "domain": null,
+          "status": 200,
+          "httpMs": 121.8,
+          "tookMs": 114,
+          "totalHits": 9348
+        },
+        {
+          "q": "spring security jwt",
+          "domain": null,
+          "status": 200,
+          "httpMs": 59.4,
+          "tookMs": 51,
+          "totalHits": 7539
+        },
+        {
+          "q": "flyway database migration",
+          "domain": null,
+          "status": 200,
+          "httpMs": 31.0,
+          "tookMs": 24,
+          "totalHits": 1513
+        }
+      ]
+    },
+    "phrase": {
+      "count": 6,
+      "p50Ms": 42.7,
+      "p95Ms": 119.3,
+      "p99Ms": 119.3,
+      "maxMs": 119.3,
+      "queries": [
+        {
+          "q": "\"spring boot\"",
+          "domain": null,
+          "status": 200,
+          "httpMs": 119.3,
+          "tookMs": 112,
+          "totalHits": 3678
+        },
+        {
+          "q": "\"dependency injection\"",
+          "domain": null,
+          "status": 200,
+          "httpMs": 39.2,
+          "tookMs": 31,
+          "totalHits": 548
+        },
+        {
+          "q": "\"docker compose\"",
+          "domain": null,
+          "status": 200,
+          "httpMs": 36.5,
+          "tookMs": 27,
+          "totalHits": 614
+        },
+        {
+          "q": "\"inverted index\"",
+          "domain": null,
+          "status": 200,
+          "httpMs": 70.4,
+          "tookMs": 63,
+          "totalHits": 48
+        },
+        {
+          "q": "\"virtual threads\"",
+          "domain": null,
+          "status": 200,
+          "httpMs": 42.7,
+          "tookMs": 36,
+          "totalHits": 88
+        },
+        {
+          "q": "\"auto configuration\"",
+          "domain": null,
+          "status": 200,
+          "httpMs": 56.6,
+          "tookMs": 49,
+          "totalHits": 2132
+        }
+      ]
+    },
+    "domain_filtered": {
+      "count": 5,
+      "p50Ms": 39.4,
+      "p95Ms": 95.2,
+      "p99Ms": 95.2,
+      "maxMs": 95.2,
+      "queries": [
+        {
+          "q": "configuration",
+          "domain": "docs.spring.io",
+          "status": 200,
+          "httpMs": 39.4,
+          "tookMs": 32,
+          "totalHits": 3868
+        },
+        {
+          "q": "collection",
+          "domain": "docs.oracle.com",
+          "status": 200,
+          "httpMs": 85.2,
+          "tookMs": 78,
+          "totalHits": 697
+        },
+        {
+          "q": "container",
+          "domain": "docs.docker.com",
+          "status": 200,
+          "httpMs": 23.2,
+          "tookMs": 15,
+          "totalHits": 1146
+        },
+        {
+          "q": "index",
+          "domain": "lucene.apache.org",
+          "status": 200,
+          "httpMs": 95.2,
+          "tookMs": 87,
+          "totalHits": 1995
+        },
+        {
+          "q": "plugin",
+          "domain": "maven.apache.org",
+          "status": 200,
+          "httpMs": 27.5,
+          "tookMs": 20,
+          "totalHits": 3318
+        }
+      ]
+    },
+    "common_word": {
+      "count": 8,
+      "p50Ms": 65.1,
+      "p95Ms": 153.0,
+      "p99Ms": 153.0,
+      "maxMs": 153.0,
+      "queries": [
+        {
+          "q": "java",
+          "domain": null,
+          "status": 200,
+          "httpMs": 109.0,
+          "tookMs": 102,
+          "totalHits": 15642
+        },
+        {
+          "q": "class",
+          "domain": null,
+          "status": 200,
+          "httpMs": 85.5,
+          "tookMs": 76,
+          "totalHits": 17986
+        },
+        {
+          "q": "method",
+          "domain": null,
+          "status": 200,
+          "httpMs": 58.4,
+          "tookMs": 51,
+          "totalHits": 13550
+        },
+        {
+          "q": "public",
+          "domain": null,
+          "status": 200,
+          "httpMs": 75.8,
+          "tookMs": 68,
+          "totalHits": 12152
+        },
+        {
+          "q": "string",
+          "domain": null,
+          "status": 200,
+          "httpMs": 153.0,
+          "tookMs": 145,
+          "totalHits": 9214
+        },
+        {
+          "q": "return",
+          "domain": null,
+          "status": 200,
+          "httpMs": 50.7,
+          "tookMs": 44,
+          "totalHits": 9906
+        },
+        {
+          "q": "default",
+          "domain": null,
+          "status": 200,
+          "httpMs": 38.8,
+          "tookMs": 32,
+          "totalHits": 8558
+        },
+        {
+          "q": "value",
+          "domain": null,
+          "status": 200,
+          "httpMs": 65.1,
+          "tookMs": 55,
+          "totalHits": 8695
+        }
+      ]
+    }
+  },
+  "jvmHeapMb": {
+    "pid": 31040,
+    "beforeMb": 59.8,
+    "peakMb": 126.5,
+    "afterMb": 102.5
+  },
+  "judgedTop10": {
+    "2": {
+      "query": "spring boot actuator",
+      "status": 200,
+      "top10": [
+        182,
+        310,
+        156,
+        201,
+        114,
+        139,
+        20597,
+        149,
+        20599,
+        20609
+      ]
+    },
+    "3": {
+      "query": "auto configuration",
+      "status": 200,
+      "top10": [
+        17,
+        297,
+        6048,
+        199,
+        6058,
+        33,
+        6086,
+        6094,
+        6104,
+        6065
+      ]
+    },
+    "4": {
+      "query": "application properties",
+      "status": 200,
+      "top10": [
+        315,
+        198,
+        311,
+        26337,
+        26363,
+        25568,
+        26637,
+        25948,
+        26726,
+        197
+      ]
+    },
+    "5": {
+      "query": "spring security",
+      "status": 200,
+      "top10": [
+        344,
+        347,
+        311,
+        353,
+        341,
+        349,
+        182,
+        346,
+        331,
+        332
+      ]
+    },
+    "6": {
+      "query": "spring data jpa",
+      "status": 200,
+      "top10": [
+        334,
+        331,
+        332,
+        336,
+        339,
+        333,
+        330,
+        340,
+        337,
+        335
+      ]
+    },
+    "7": {
+      "query": "embedded tomcat",
+      "status": 200,
+      "top10": [
+        288,
+        18077,
+        104,
+        18083,
+        18089,
+        310,
+        18071,
+        18066,
+        18107,
+        18100
+      ]
+    },
+    "8": {
+      "query": "spring webmvc",
+      "status": 200,
+      "top10": [
+        293,
+        182,
+        341,
+        21631,
+        21628,
+        21633,
+        21635,
+        21448,
+        21630,
+        21625
+      ]
+    },
+    "9": {
+      "query": "spring webflux",
+      "status": 200,
+      "top10": [
+        311,
+        182,
+        292,
+        322,
+        21610,
+        344,
+        318,
+        342,
+        21623,
+        348
+      ]
+    },
+    "10": {
+      "query": "logging configuration",
+      "status": 200,
+      "top10": [
+        12044,
+        108,
+        27,
+        7358,
+        7368,
+        7397,
+        2306,
+        7406,
+        7419,
+        7375
+      ]
+    },
+    "11": {
+      "query": "externalized configuration",
+      "status": 200,
+      "top10": [
+        7558,
+        536,
+        5969,
+        328,
+        311,
+        502,
+        310,
+        316,
+        7140,
+        2167
+      ]
+    },
+    "12": {
+      "query": "profiles",
+      "status": 200,
+      "top10": [
+        26,
+        7241,
+        7251,
+        7286,
+        7295,
+        7303,
+        7260,
+        7270,
+        7277,
+        7229
+      ]
+    },
+    "13": {
+      "query": "spring boot testing",
+      "status": 200,
+      "top10": [
+        182,
+        310,
+        311,
+        359,
+        70,
+        298,
+        358,
+        71,
+        69,
+        4
+      ]
+    },
+    "14": {
+      "query": "docker compose",
+      "status": 200,
+      "top10": [
+        504,
+        466,
+        469,
+        2572,
+        2617,
+        128,
+        2700,
+        2629,
+        2748,
+        2735
+      ]
+    },
+    "15": {
+      "query": "testcontainers",
+      "status": 200,
+      "top10": [
+        74,
+        286,
+        15968,
+        15955,
+        16009,
+        16036,
+        16024,
+        15978,
+        15990,
+        16001
+      ]
+    },
+    "16": {
+      "query": "maven plugin",
+      "status": 200,
+      "top10": [
+        505,
+        607,
+        605,
+        462,
+        471,
+        476,
+        531,
+        479,
+        520,
+        591
+      ]
+    },
+    "17": {
+      "query": "gradle plugin",
+      "status": 200,
+      "top10": [
+        183,
+        141,
+        21653,
+        21655,
+        21661,
+        23935,
+        23883,
+        23893,
+        23908,
+        23922
+      ]
+    },
+    "18": {
+      "query": "health indicators",
+      "status": 200,
+      "top10": [
+        26466,
+        26504,
+        25735,
+        26537,
+        26612,
+        26290,
+        164,
+        20106,
+        20109,
+        20124
+      ]
+    },
+    "19": {
+      "query": "metrics micrometer",
+      "status": 200,
+      "top10": [
+        21216,
+        256,
+        21213,
+        21258,
+        21265,
+        21208,
+        21266,
+        21269,
+        21271,
+        21276
+      ]
+    },
+    "20": {
+      "query": "caching redis",
+      "status": 200,
+      "top10": [
+        339,
+        48,
+        209,
+        159,
+        123,
+        78,
+        11557,
+        311,
+        11571,
+        11618
+      ]
+    },
+    "21": {
+      "query": "flyway database migration",
+      "status": 200,
+      "top10": [
+        163,
+        110,
+        20951,
+        18425,
+        18428,
+        18442,
+        18447,
+        18453,
+        18432,
+        20070
+      ]
+    },
+    "22": {
+      "query": "liquibase",
+      "status": 200,
+      "top10": [
+        169,
+        254,
+        21164,
+        20230,
+        20234,
+        20248,
+        21162,
+        20251,
+        20255,
+        20237
+      ]
+    },
+    "23": {
+      "query": "rest client",
+      "status": 200,
+      "top10": [
+        24650,
+        19838,
+        311,
+        341,
+        107,
+        231,
+        278,
+        239,
+        224,
+        344
+      ]
+    },
+    "24": {
+      "query": "jackson json",
+      "status": 200,
+      "top10": [
+        24813,
+        24537,
+        243,
+        311,
+        30,
+        24592,
+        7626,
+        7638,
+        7679,
+        7692
+      ]
+    },
+    "25": {
+      "query": "validation",
+      "status": 200,
+      "top10": [
+        54,
+        24094,
+        24079,
+        24076,
+        7120,
+        12303,
+        290,
+        12316,
+        12354,
+        12365
+      ]
+    },
+    "26": {
+      "query": "devtools",
+      "status": 200,
+      "top10": [
+        20900,
+        225,
+        20902,
+        20925,
+        20912,
+        20927,
+        20906,
+        20919,
+        20921,
+        20924
+      ]
+    },
+    "27": {
+      "query": "native image graalvm",
+      "status": 200,
+      "top10": [
+        80,
+        122,
+        81,
+        16578,
+        16591,
+        120,
+        16640,
+        16658,
+        16670,
+        18844
+      ]
+    },
+    "28": {
+      "query": "ssl tls",
+      "status": 200,
+      "top10": [
+        26112,
+        26240,
+        22906,
+        26723,
+        25728,
+        322,
+        22997,
+        15920,
+        35,
+        18823
+      ]
+    },
+    "29": {
+      "query": "cors configuration",
+      "status": 200,
+      "top10": [
+        26131,
+        24560,
+        24847,
+        8962,
+        10062,
+        311,
+        344,
+        341,
+        322,
+        42
+      ]
+    },
+    "30": {
+      "query": "spring batch",
+      "status": 200,
+      "top10": [
+        343,
+        311,
+        353,
+        331,
+        332,
+        334,
+        336,
+        339,
+        333,
+        330
+      ]
+    },
+    "31": {
+      "query": "scheduling tasks",
+      "status": 200,
+      "top10": [
+        177,
+        31,
+        544,
+        7832,
+        7840,
+        7807,
+        10344,
+        7816,
+        7848,
+        7856
+      ]
+    }
+  },
+  "k6Summary": "1m00.0s\n\nrunning (0m52.0s), 14/25 VUs, 3544 complete and 0 interrupted iterations\ndefault   [  87% ] 14/25 VUs  0m52.0s/1m00.0s\n\nrunning (0m53.0s), 13/25 VUs, 3606 complete and 0 interrupted iterations\ndefault   [  88% ] 13/25 VUs  0m53.0s/1m00.0s\n\nrunning (0m54.0s), 11/25 VUs, 3666 complete and 0 interrupted iterations\ndefault   [  90% ] 11/25 VUs  0m54.0s/1m00.0s\n\nrunning (0m55.0s), 09/25 VUs, 3716 complete and 0 interrupted iterations\ndefault   [  92% ] 09/25 VUs  0m55.0s/1m00.0s\n\nrunning (0m56.0s), 07/25 VUs, 3758 complete and 0 interrupted iterations\ndefault   [  93% ] 07/25 VUs  0m56.0s/1m00.0s\n\nrunning (0m57.0s), 06/25 VUs, 3791 complete and 0 interrupted iterations\ndefault   [  95% ] 06/25 VUs  0m57.0s/1m00.0s\n\nrunning (0m58.0s), 04/25 VUs, 3815 complete and 0 interrupted iterations\ndefault   [  97% ] 04/25 VUs  0m58.0s/1m00.0s\n\nrunning (0m59.0s), 02/25 VUs, 3832 complete and 0 interrupted iterations\ndefault   [  98% ] 02/25 VUs  0m59.0s/1m00.0s\n\nrunning (1m00.0s), 01/25 VUs, 3840 complete and 0 interrupted iterations\ndefault   [ 100% ] 01/25 VUs  1m00.0s/1m00.0s\n\n\n  \u2588 THRESHOLDS \n\n    http_req_duration\n    \u2713 'p(95)<150' p(95)=3.29ms\n\n    http_req_failed\n    \u2717 'rate<0.01' rate=98.43%\n\n\n  \u2588 TOTAL RESULTS \n\n    checks_total.......: 7682   127.964169/s\n    checks_succeeded...: 1.56%  120 out of 7682\n    checks_failed......: 98.43% 7562 out of 7682\n\n    \u2717 status is 200\n      \u21b3  1% \u2014 \u2713 60 / \u2717 3781\n    \u2717 has results\n      \u21b3  1% \u2014 \u2713 60 / \u2717 3781\n\n    HTTP\n    http_req_duration..............: avg=2.73ms   min=1.2ms    med=2.48ms   max=80.49ms  p(90)=3.01ms   p(95)=3.29ms  \n      { expected_response:true }...: avg=13.32ms  min=4.08ms   med=6ms      max=80.49ms  p(90)=42.32ms  p(95)=54.12ms \n    http_req_failed................: 98.43% 3781 out of 3841\n    http_reqs......................: 3841   63.982084/s\n\n    EXECUTION\n    iteration_duration.............: avg=203.68ms min=201.58ms med=203.47ms max=281.18ms p(90)=204.22ms p(95)=204.51ms\n    iterations.....................: 3841   63.982084/s\n    vus............................: 1      min=1            max=24\n    vus_max........................: 25     min=25           max=25\n\n    NETWORK\n    data_received..................: 1.6 MB 26 kB/s\n    data_sent......................: 465 kB 7.7 kB/s\n\n\n\n\nrunning (1m00.0s), 00/25 VUs, 3841 complete and 0 interrupted iterations\ndefault \u2713 [ 100% ] 00/25 VUs  1m0s\n\ntime=\"2026-12-20T19:10:15+05:30\" level=error msg=\"thresholds on metrics 'http_req_failed' have been crossed\""
+}
