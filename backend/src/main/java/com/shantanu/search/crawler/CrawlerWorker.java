@@ -224,6 +224,7 @@ public class CrawlerWorker {
                     if (norm.isEmpty()) continue;
                     String targetUrl = norm.get();
                     if (!matchesDomain(targetUrl, source.getDomain())) continue;
+                    if (!matchesPathPrefix(targetUrl, source.getPathPrefix())) continue;
 
                     if (nextDepth <= maxDepth) {
                         frontier.offer(jobId, targetUrl, nextDepth);
@@ -275,6 +276,22 @@ public class CrawlerWorker {
                 }
             }
         });
+    }
+
+    static boolean matchesPathPrefix(String url, String pathPrefix) {
+        if (pathPrefix == null || pathPrefix.isBlank()) return true;
+        try {
+            String path = URI.create(url).getPath();
+            if (path == null || path.isEmpty()) path = "/";
+            String normPrefix = pathPrefix.trim();
+            if (!normPrefix.startsWith("/")) normPrefix = "/" + normPrefix;
+            if (normPrefix.endsWith("/")) {
+                return path.startsWith(normPrefix);
+            }
+            return path.equals(normPrefix) || path.startsWith(normPrefix + "/");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private boolean matchesDomain(String url, String allowedDomain) {

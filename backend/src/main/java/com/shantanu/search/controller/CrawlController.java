@@ -27,7 +27,7 @@ public class CrawlController {
         this.worker = worker;
     }
 
-    public record CreateSourceRequest(String seedUrl, String domain, Integer maxDepth) {}
+    public record CreateSourceRequest(String seedUrl, String domain, Integer maxDepth, String pathPrefix) {}
 
     public record StartCrawlRequest(Long sourceId, Integer maxPages, Integer threads) {}
 
@@ -40,6 +40,10 @@ public class CrawlController {
                 : URI.create(req.seedUrl()).getHost();
         s.setDomain(domain);
         s.setMaxDepth(req.maxDepth() == null ? 3 : req.maxDepth());
+        if (req.pathPrefix() != null && !req.pathPrefix().isBlank()) {
+            String prefix = req.pathPrefix().trim();
+            s.setPathPrefix(prefix.startsWith("/") ? prefix : "/" + prefix);
+        }
         s.setActive("Y");
         return sourceRepo.save(s);
     }
