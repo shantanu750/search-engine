@@ -5,3 +5,4 @@ target/
 dist/
 backups/
 scripts/crawl_state.json
+.DS_Store
