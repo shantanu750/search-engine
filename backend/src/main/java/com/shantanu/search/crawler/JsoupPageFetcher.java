@@ -14,6 +14,8 @@ public class JsoupPageFetcher implements PageFetcher {
 
     private static final int TIMEOUT_MS = 10_000;
     private static final int MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB cap per page
+    private static final String NOISE_SELECTOR =
+            "script, style, noscript, template, nav, footer, svg, [hidden]";
 
     @Override
     public FetchResult fetch(String url) throws IOException {
@@ -34,7 +36,6 @@ public class JsoupPageFetcher implements PageFetcher {
 
         Document doc = res.parse();
         String title = truncate(doc.title(), 500);
-        String text = doc.body() != null ? doc.body().text() : "";
 
         Element canonicalEl = doc.selectFirst("link[rel=canonical]");
         String canonical = (canonicalEl != null && !canonicalEl.absUrl("href").isBlank())
@@ -46,13 +47,22 @@ public class JsoupPageFetcher implements PageFetcher {
                 ? truncate(htmlEl.attr("lang"), 10)
                 : "en";
 
+        // Extract links BEFORE stripping nav/footer so the crawler still discovers site links
         List<String> links = new ArrayList<>();
         for (Element a : doc.select("a[href]")) {
             String abs = a.absUrl("href");
             if (!abs.isBlank()) links.add(abs);
         }
 
+        String text = extractCleanText(doc);
         return new FetchResult(status, res.url().toString(), title, text, canonical, lang, links);
+    }
+
+    static String extractCleanText(Document doc) {
+        if (doc == null || doc.body() == null) return "";
+        Element bodyClone = doc.body().clone();
+        bodyClone.select(NOISE_SELECTOR).remove();
+        return bodyClone.text();
     }
 
     private static String truncate(String s, int max) {
