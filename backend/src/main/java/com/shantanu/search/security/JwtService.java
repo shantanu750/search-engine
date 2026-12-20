@@ -18,6 +18,7 @@ public class JwtService {
 
     public record Claims(long userId, String email, String role, long exp) {}
 
+    private static final int MIN_SECRET_LENGTH = 32;
     private static final Base64.Encoder B64_ENC = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder B64_DEC = Base64.getUrlDecoder();
 
@@ -26,9 +27,14 @@ public class JwtService {
     private final ObjectMapper mapper;
 
     public JwtService(
-            @Value("${app.jwt.secret:dev-only-search-engine-secret-change-in-prod-32bytes}") String secret,
+            @Value("${app.jwt.secret:}") String secret,
             @Value("${app.jwt.ttl-seconds:86400}") long ttlSeconds,
             ObjectMapper mapper) {
+        if (secret == null || secret.isBlank() || secret.length() < MIN_SECRET_LENGTH) {
+            throw new IllegalStateException(
+                    "JWT_SECRET (app.jwt.secret) must be set and at least 32 characters long. "
+                    + "Set JWT_SECRET in your environment or run with SPRING_PROFILES_ACTIVE=dev locally.");
+        }
         this.secretBytes = secret.getBytes(StandardCharsets.UTF_8);
         this.ttlSeconds = ttlSeconds;
         this.mapper = mapper;

@@ -9,3 +9,6 @@ spring:
     locations: classpath:db/migration
 server:
   port: 0
+app:
+  jwt:
+    secret: test-only-jwt-secret-for-automated-tests-at-least-32-chars

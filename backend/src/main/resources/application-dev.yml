@@ -1,0 +1,5 @@
+# Local development profile ONLY (activate with SPRING_PROFILES_ACTIVE=dev).
+# Production must always provide JWT_SECRET via environment variable.
+app:
+  jwt:
+    secret: local-dev-only-jwt-secret-do-not-use-in-production-64chars-ok
