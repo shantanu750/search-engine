@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,6 +37,20 @@ public class IndexController {
         InvertedIndexer.IndexResult res = indexer.indexAllPages();
         cache.evictAll();
         return res;
+    }
+
+    @PostMapping("/incremental")
+    public InvertedIndexer.IncrementalResult incremental(
+            @RequestParam(defaultValue = "250") int batchSize,
+            @RequestParam(defaultValue = "0") long afterPageId) {
+        return indexer.indexUnindexedBatch(batchSize, afterPageId);
+    }
+
+    @PostMapping("/refresh-stats")
+    public IndexStats refreshStats() {
+        IndexStats stats = indexer.refreshStats();
+        cache.evictAll();
+        return stats;
     }
 
     @PostMapping("/pagerank")
