@@ -8,6 +8,7 @@ import com.shantanu.search.repository.IndexStatsRepository;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 public class OracleIndexEngine implements SearchEngine {
 
     private static final double PAGERANK_WEIGHT = 0.2;
+    private static final int ORACLE_IN_CHUNK = 900;
 
     private final TextAnalyzer analyzer;
     private final Bm25Scorer scorer;
@@ -62,11 +64,8 @@ public class OracleIndexEngine implements SearchEngine {
             return new SearchResponse("", List.of(), 0, elapsedMs(startNs));
         }
 
-        Set<String> stemmedTerms = new LinkedHashSet<>();
-        for (TextAnalyzer.Token t : analyzer.analyze(query)) {
-            stemmedTerms.add(t.term());
-        }
-        if (stemmedTerms.isEmpty()) {
+        QueryParser.ParsedQuery parsed = QueryParser.parse(query, analyzer);
+        if (parsed.positiveTerms().isEmpty()) {
             return new SearchResponse(query, List.of(), 0, elapsedMs(startNs));
         }
 
@@ -78,7 +77,7 @@ public class OracleIndexEngine implements SearchEngine {
         }
 
         // Phase 1: score candidate pages without reading CLOB content
-        List<String> termList = new ArrayList<>(stemmedTerms);
+        List<String> termList = new ArrayList<>(parsed.positiveTerms());
         String placeholders = String.join(",", Collections.nCopies(termList.size(), "?"));
         StringBuilder sql = new StringBuilder(
                 "SELECT t.doc_freq, p.page_id, p.term_freq, p.in_title, pg.doc_length, NVL(pg.pagerank, 0) AS pagerank "
@@ -109,6 +108,21 @@ public class OracleIndexEngine implements SearchEngine {
             bm25Scores.merge(pageId, s, Double::sum);
             pageRanks.putIfAbsent(pageId, rs.getDouble("pagerank"));
         }, params.toArray());
+
+        // Phase 1B: remove pages containing any -excluded term
+        if (!bm25Scores.isEmpty() && !parsed.excludedTerms().isEmpty()) {
+            Set<Long> excludedPages = findPagesWithAnyTerm(bm25Scores.keySet(), parsed.excludedTerms());
+            bm25Scores.keySet().removeAll(excludedPages);
+        }
+
+        // Phase 1C: verify exact phrase adjacency using posting_position
+        if (!bm25Scores.isEmpty() && !parsed.phrases().isEmpty()) {
+            for (List<QueryParser.PhraseToken> phrase : parsed.phrases()) {
+                Set<Long> matchingPages = findPagesMatchingPhrase(bm25Scores.keySet(), phrase);
+                bm25Scores.keySet().retainAll(matchingPages);
+                if (bm25Scores.isEmpty()) break;
+            }
+        }
 
         long totalHits = bm25Scores.size();
         if (totalHits == 0) {
@@ -148,10 +162,7 @@ public class OracleIndexEngine implements SearchEngine {
                     rs.getString("content")));
         }, pageIds.toArray());
 
-        List<String> snippetTerms = new ArrayList<>();
-        for (String raw : query.trim().split("\\s+")) {
-            if (raw.length() >= 2) snippetTerms.add(raw);
-        }
+        List<String> snippetTerms = new ArrayList<>(parsed.highlightTerms());
         snippetTerms.addAll(termList);
 
         List<ResultItem> items = new ArrayList<>(slice.size());
@@ -164,6 +175,86 @@ public class OracleIndexEngine implements SearchEngine {
         }
 
         return new SearchResponse(query, items, totalHits, elapsedMs(startNs));
+    }
+
+    private Set<Long> findPagesWithAnyTerm(Set<Long> candidateIds, Set<String> terms) {
+        Set<Long> found = new HashSet<>();
+        List<Long> allIds = new ArrayList<>(candidateIds);
+        List<String> termList = new ArrayList<>(terms);
+        String termPlaceholders = String.join(",", Collections.nCopies(termList.size(), "?"));
+
+        for (int i = 0; i < allIds.size(); i += ORACLE_IN_CHUNK) {
+            List<Long> chunk = allIds.subList(i, Math.min(i + ORACLE_IN_CHUNK, allIds.size()));
+            String idPlaceholders = String.join(",", Collections.nCopies(chunk.size(), "?"));
+            String sql = "SELECT DISTINCT p.page_id FROM term t "
+                    + "JOIN posting p ON p.term_id = t.term_id "
+                    + "WHERE t.term IN (" + termPlaceholders + ") "
+                    + "AND p.page_id IN (" + idPlaceholders + ")";
+            List<Object> params = new ArrayList<>(termList.size() + chunk.size());
+            params.addAll(termList);
+            params.addAll(chunk);
+            jdbc.query(sql, rs -> {
+                found.add(rs.getLong("page_id"));
+            }, params.toArray());
+        }
+        return found;
+    }
+
+    private Set<Long> findPagesMatchingPhrase(
+            Set<Long> candidateIds, List<QueryParser.PhraseToken> phrase) {
+        Set<String> uniqueTerms = new LinkedHashSet<>();
+        for (QueryParser.PhraseToken pt : phrase) uniqueTerms.add(pt.term());
+        List<String> termList = new ArrayList<>(uniqueTerms);
+        String termPlaceholders = String.join(",", Collections.nCopies(termList.size(), "?"));
+
+        Map<Long, Map<String, Set<Long>>> pageTermPositions = new HashMap<>();
+        List<Long> allIds = new ArrayList<>(candidateIds);
+
+        for (int i = 0; i < allIds.size(); i += ORACLE_IN_CHUNK) {
+            List<Long> chunk = allIds.subList(i, Math.min(i + ORACLE_IN_CHUNK, allIds.size()));
+            String idPlaceholders = String.join(",", Collections.nCopies(chunk.size(), "?"));
+            String sql = "SELECT t.term, pp.page_id, pp.pos FROM term t "
+                    + "JOIN posting_position pp ON pp.term_id = t.term_id "
+                    + "WHERE t.term IN (" + termPlaceholders + ") "
+                    + "AND pp.page_id IN (" + idPlaceholders + ")";
+            List<Object> params = new ArrayList<>(termList.size() + chunk.size());
+            params.addAll(termList);
+            params.addAll(chunk);
+            jdbc.query(sql, rs -> {
+                String term = rs.getString("term");
+                long pageId = rs.getLong("page_id");
+                long pos = rs.getLong("pos");
+                pageTermPositions
+                        .computeIfAbsent(pageId, k -> new HashMap<>())
+                        .computeIfAbsent(term, k -> new HashSet<>())
+                        .add(pos);
+            }, params.toArray());
+        }
+
+        Set<Long> matches = new HashSet<>();
+        QueryParser.PhraseToken first = phrase.get(0);
+        for (Map.Entry<Long, Map<String, Set<Long>>> entry : pageTermPositions.entrySet()) {
+            Map<String, Set<Long>> byTerm = entry.getValue();
+            Set<Long> firstPositions = byTerm.get(first.term());
+            if (firstPositions == null || firstPositions.isEmpty()) continue;
+
+            for (long basePos : firstPositions) {
+                boolean allMatch = true;
+                for (int k = 1; k < phrase.size(); k++) {
+                    QueryParser.PhraseToken pt = phrase.get(k);
+                    Set<Long> positions = byTerm.get(pt.term());
+                    if (positions == null || !positions.contains(basePos + pt.relativeOffset())) {
+                        allMatch = false;
+                        break;
+                    }
+                }
+                if (allMatch) {
+                    matches.add(entry.getKey());
+                    break;
+                }
+            }
+        }
+        return matches;
     }
 
     private static long elapsedMs(long startNs) {
