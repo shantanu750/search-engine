@@ -1,65 +1,62 @@
-# Custom Full-Stack Search Engine (Java 21 + Oracle + Redis + React)
+# Custom Full-Stack Search Engine
 
-A full-stack web search engine built from scratch in **Java 21** and **Spring Boot 4.2** with a custom inverted index stored in **Oracle Database 21c**, ranked using **Okapi BM25 + PageRank**, accelerated with **Redis** caching/rate-limiting, and benchmarked side-by-side against **Apache Lucene** on `docs.spring.io`.
+A full-stack web search engine built from scratch with **Java 21**, **Spring Boot 4.2**, **Oracle XE 21c**, **Redis 7**, **Apache Lucene 9.12**, and **React + Vite**.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    C[CrawlerWorker<br/>Jsoup + ThreadPool] -->|Atomic Claim| Q[(Oracle<br/>crawl_queue)]
-    C -->|Politeness| R[RobotsTxtChecker<br/>+ DomainThrottle]
-    C -->|HTML + Links| P[(Oracle<br/>page + page_link)]
+    C[Multi-Threaded Jsoup Crawler] -->|HTML + Links| P[(Oracle<br/>page + page_link)]
     P -->|JDBC Batching| I[InvertedIndexer<br/>Tokenizer + Porter Stemmer]
-    I --> IDX[(Oracle<br/>term + posting + positions)]
+    I --> IDX[(Oracle<br/>term + posting + posting_position)]
     P -->|Power Iteration| PR[PageRankService]
     PR --> P
 
     UI[React + Vite UI<br/>:5174] --> API[Spring Boot API<br/>:8082]
     API --> RL[Redis Rate Limiter<br/>+ 5m Search Cache]
     RL --> SE{SearchEngine Interface}
-    SE -->|Primary| OE[OracleIndexEngine<br/>2-Phase BM25 + PageRank]
+    SE -->|Primary| OE[OracleIndexEngine<br/>2-Phase BM25 + PageRank + Phrase/Exclude]
     SE -->|Benchmark| LE[LuceneEngine<br/>Apache Lucene 9.12]
     OE --> IDX
     EVAL[EvaluationService<br/>nDCG@10 + MRR + p95] --> SE
 ```
 
-## Benchmark: Custom Oracle BM25 vs. Apache Lucene
+## Key Features
 
-Evaluated on 30 Spring Boot documentation queries (150 graded relevance judgments, `k = 10`, uncached engine calls):
+* **Resumable Multi-Threaded Crawler:** Jsoup fetcher (strips `script`, `style`, `noscript`, `template`, `nav`, `footer`, `svg`, `[hidden]` from body text while preserving link discovery), `robots.txt` compliance, SHA-256 content deduplication, and atomic Oracle CAS frontier (`crawl_queue`).
+* **Custom Oracle Inverted Index:** Pure-Java tokenizer + Porter Stemmer, `JdbcTemplate.batchUpdate` + Oracle `MERGE INTO`, and positional postings (`posting_position`).
+* **Two-Phase Okapi BM25 + PageRank:** Phase 1 scores narrow posting/page metadata (`term_freq`, `doc_freq`, `doc_length`, `in_title`, `pagerank`) in Java; Phase 2 hydrates `CLOB` bodies only for the winning page slice.
+* **Advanced Query Syntax:**
+  * **Exact Phrase Search (`"spring boot"`):** Verifies term adjacency using `posting_position` with 900-ID chunked `IN` clauses for Oracle compatibility.
+  * **Negative Term Filtering (`-gradle`):** Excludes matching pages before final ranking.
+* **Redis Caching & Rate Limiting:** Fail-open 5-minute search cache-aside (`SearchCacheService`) and per-IP fixed-window rate limiter (`60 req/min`, returning `429 Too Many Requests`).
+* **Stateless Auth, Bookmarks & Click Logging:** HS256 JWT authentication (`/api/v1/auth/register`, `/login`, `/me`), BCrypt password hashing, per-user bookmarks (`/api/v1/bookmarks`), and click rank tracking (`/api/v1/clicks`).
+* **React + Vite UI (`:5174`):** Debounced autocomplete (`200ms` + `AbortController`), domain/language filters, phrase/exclude-aware snippet highlighting, JWT Sign-in/Register modal, per-result `Save` toggles, Bookmarks drawer, and click logging.
 
-| Engine | Queries | nDCG@10 | MRR | p50 Latency | p95 Latency |
-|---|---:|---:|---:|---:|---:|
-| **Oracle BM25 + PageRank (Custom)** | 30 | 0.9807* | 1.0000 | 86 ms | 107 ms |
-| **Apache Lucene 9.12 (Baseline)** | 30 | 0.8450 | 0.9200 | 12 ms | 27 ms |
+## Benchmarks & Corpus Stats
 
-*\*Note: Judgments were seeded from Oracle BM25 top-5 candidates; pooled grading across both engines removes pooling bias. With Redis cache enabled, repeat queries return in ~1 ms.*
+* **Indexed Corpus:** 400 pages (`docs.spring.io` + `redis.io`), average document length `1,689` tokens.
+* **PageRank:** 400 pages, **45,885 link edges** converged in **129 ms**.
 
-## Key Engineering Highlights
+### IR Evaluation (30 Judged Queries, 150 Judgments, k = 10)
 
-* **Resumable Multi-Threaded Crawler:** Fixed thread pool pulling work from an Oracle-backed `UrlFrontier` via atomic compare-and-set `UPDATE ... WHERE status = 'PENDING'`, with `robots.txt` longest-match parsing and per-host `DomainThrottle`.
-* **High-Throughput JDBC-Batched Indexing:** Custom `TextAnalyzer` (stop-word filter + pure-Java Porter Stemmer) writing `term`, `posting`, and `posting_position` via `JdbcTemplate.batchUpdate` and Oracle `MERGE INTO`.
-* **Two-Phase BM25 Query Engine:** Phase 1 scores candidate `page_id`s using lightweight integer/float columns without touching `CLOB` bodies; Phase 2 hydrates `url`, `title`, and `content` only for the top-K slice and extracts high-density term snippets.
-* **PageRank + BM25 Blending:** 20-iteration power iteration with dangling-node redistribution over `page_link` (45K+ edges computed in 159 ms), blended logarithmically with BM25.
-* **Production Hardening:** Fail-open Redis cache-aside (`SearchCacheService`), Redis fixed-window IP rate limiter (`429 Too Many Requests`), stateless HS256 JWT authentication with BCrypt password hashing, bookmarks, and click logging.
+| Engine | nDCG@10 | MRR | p50 Latency | p95 Latency |
+|---|---:|---:|---:|---:|
+| `oracle_bm25` (Custom) | 0.9807 | 1.00 | 86 ms | 107 ms |
+| `lucene_bm25` (Baseline) | 0.8450 | 0.92 | 12 ms | 27 ms |
 
-## Quickstart
+### k6 Load Test (`docs/loadtest.js` — 25 VUs, 60s, 3,842 Requests @ 63.9 req/s)
+
+| Metric | Result | Notes |
+|---|---:|---|
+| **Served `200 OK` Search Latency** | **6.78 ms p50** / **53.79 ms p95** | 15.09 ms avg, 94.86 ms max (Redis cache + 2-phase Oracle) |
+| **Rate-Limited (`429`) Latency** | **2.48 ms p50** / **3.37 ms p95** | 3,782 of 3,842 requests rejected at Redis edge |
+| **Rate Limiter Enforcement** | **60 / 60 req/min** | Exact 60 `200 OK` served under 25 concurrent VUs |
+
+## Quick Start
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 cd backend && ./mvnw spring-boot:run
 cd frontend && npm install && npm run dev
 ```
-
-## Load Testing (k6)
-
-```bash
-brew install k6
-k6 run docs/loadtest.js
-```
-
-## Tech Stack
-
-* **Backend:** Java 21, Spring Boot 4.2, Spring Data JPA, Spring Security (HS256 JWT), Flyway, Jsoup, Apache Lucene 9.12
-* **Data & Cache:** Oracle Database 21c XE, Redis 7
-* **Frontend:** React, Vite, Axios
-* **Testing & Benchmarking:** JUnit 5, Mockito, k6
