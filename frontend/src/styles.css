@@ -64,3 +64,24 @@ mark { background: #fef08a; color: inherit; padding: 0 2px; border-radius: 3px; 
   border-radius: 6px; cursor: pointer; font-size: 14px;
 }
 .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.auth-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.user-pill { font-size: 13px; color: #374151; background: #f3f4f6; padding: 5px 10px; border-radius: 999px; }
+.ghost-btn { padding: 6px 12px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.ghost-btn:hover { background: #f9fafb; }
+.result-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.bookmark-btn { padding: 3px 9px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; font-size: 12px; color: #374151; }
+.bookmark-btn.saved { border-color: #f59e0b; background: #fef3c7; color: #92400e; }
+.bookmarks-panel { border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.bookmarks-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.bookmarks-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.bookmarks-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+.bookmarks-list a { color: #1d4ed8; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal-card { background: #fff; padding: 24px; border-radius: 10px; width: 100%; max-width: 360px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+.modal-card h2 { margin: 0 0 14px; font-size: 18px; }
+.auth-form { display: flex; flex-direction: column; gap: 10px; }
+.auth-form input { padding: 9px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+.link-btn { margin-top: 10px; background: none; border: none; color: #2563eb; cursor: pointer; font-size: 13px; padding: 0; }
+.muted { color: #6b7280; font-size: 13px; margin: 4px 0 0; }

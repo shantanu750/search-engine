@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import './styles.css'
 
+const TOKEN_KEY = 'search_engine_jwt'
+
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -9,9 +11,10 @@ function escapeRegex(s) {
 function HighlightedText({ text, query }) {
   if (!text) return null
   const terms = (query || '')
+    .replace(/"/g, ' ')
     .trim()
     .split(/\s+/)
-    .filter((t) => t.length >= 2)
+    .filter((t) => t.length >= 2 && !t.startsWith('-'))
   if (terms.length === 0) return text
 
   const pattern = new RegExp(`(${terms.map(escapeRegex).join('|')})`, 'gi')
@@ -39,6 +42,21 @@ export default function App() {
   const [error, setError] = useState('')
   const skipSuggestRef = useRef(false)
 
+  // Auth + Bookmarks state
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '')
+  const [user, setUser] = useState(null)
+  const [bookmarks, setBookmarks] = useState([])
+  const [showBookmarks, setShowBookmarks] = useState(false)
+  const [showAuthModal, setShowAuthModal] = useState(false)
+  const [authMode, setAuthMode] = useState('login')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+
+  const authHeaders = token ? { Authorization: `Bearer ${token}` } : {}
+  const bookmarkedIds = new Set(bookmarks.map((b) => b.pageId))
+
   useEffect(() => {
     axios
       .get('/api/v1/filters')
@@ -46,13 +64,36 @@ export default function App() {
       .catch(() => {})
   }, [])
 
+  // Validate saved JWT and load user bookmarks
+  useEffect(() => {
+    if (!token) {
+      setUser(null)
+      setBookmarks([])
+      return
+    }
+    const headers = { Authorization: `Bearer ${token}` }
+    axios
+      .get('/api/v1/auth/me', { headers })
+      .then((res) => {
+        setUser(res.data)
+        return axios.get('/api/v1/bookmarks', { headers })
+      })
+      .then((res) => setBookmarks(res.data || []))
+      .catch(() => {
+        localStorage.removeItem(TOKEN_KEY)
+        setToken('')
+        setUser(null)
+        setBookmarks([])
+      })
+  }, [token])
+
   // Debounced autocomplete (200ms) with AbortController
   useEffect(() => {
     if (skipSuggestRef.current) {
       skipSuggestRef.current = false
       return
     }
-    if (q.trim().length < 2) {
+    if (q.trim().length < 2 || q.includes('"') || q.includes(' -')) {
       setSuggestions([])
       return
     }
@@ -125,14 +166,157 @@ export default function App() {
     }
   }
 
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault()
+    setAuthError('')
+    setAuthBusy(true)
+    try {
+      const endpoint = authMode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register'
+      const res = await axios.post(endpoint, { email: authEmail, password: authPassword })
+      localStorage.setItem(TOKEN_KEY, res.data.token)
+      setToken(res.data.token)
+      setShowAuthModal(false)
+      setAuthPassword('')
+    } catch (err) {
+      setAuthError(err.response?.data?.error || 'Authentication failed')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  const handleSignOut = () => {
+    localStorage.removeItem(TOKEN_KEY)
+    setToken('')
+    setUser(null)
+    setBookmarks([])
+    setShowBookmarks(false)
+  }
+
+  const toggleBookmark = async (item) => {
+    if (!user) {
+      setAuthMode('login')
+      setShowAuthModal(true)
+      return
+    }
+    const isSaved = bookmarkedIds.has(item.pageId)
+    try {
+      if (isSaved) {
+        await axios.delete(`/api/v1/bookmarks/${item.pageId}`, { headers: authHeaders })
+        setBookmarks((prev) => prev.filter((b) => b.pageId !== item.pageId))
+      } else {
+        await axios.post(`/api/v1/bookmarks/${item.pageId}`, {}, { headers: authHeaders })
+        setBookmarks((prev) => [...prev, { pageId: item.pageId, url: item.url, title: item.title }])
+      }
+    } catch {}
+  }
+
+  const recordClick = (pageId, rankPosition) => {
+    axios.post('/api/v1/clicks', { logId: null, pageId, rankPosition }).catch(() => {})
+  }
+
   const totalPages = data ? Math.max(1, Math.ceil(data.total / size)) : 0
 
   return (
     <div className="page">
-      <div className="header">
-        <h1>Search Engine</h1>
-        <p className="subtitle">Custom Oracle Inverted Index + Okapi BM25</p>
+      <div className="topbar">
+        <div className="header">
+          <h1>Search Engine</h1>
+          <p className="subtitle">Oracle Inverted Index · Okapi BM25 + PageRank · Phrase &amp; Exclude</p>
+        </div>
+        <div className="auth-bar">
+          {user ? (
+            <>
+              <span className="user-pill">{user.email}</span>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => setShowBookmarks((s) => !s)}
+              >
+                Bookmarks ({bookmarks.length})
+              </button>
+              <button type="button" className="ghost-btn" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="ghost-btn"
+              onClick={() => {
+                setAuthMode('login')
+                setAuthError('')
+                setShowAuthModal(true)
+              }}
+            >
+              Sign in
+            </button>
+          )}
+        </div>
       </div>
+
+      {showAuthModal && (
+        <div className="modal-backdrop" onClick={() => setShowAuthModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h2>{authMode === 'login' ? 'Sign in' : 'Create account'}</h2>
+            <form onSubmit={handleAuthSubmit} className="auth-form">
+              <input
+                type="email"
+                required
+                placeholder="Email"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                placeholder="Password (min 6 chars)"
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+              />
+              {authError && <div className="error">{authError}</div>}
+              <button type="submit" className="search-btn" disabled={authBusy}>
+                {authBusy ? '...' : authMode === 'login' ? 'Sign in' : 'Register'}
+              </button>
+            </form>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setAuthMode((m) => (m === 'login' ? 'register' : 'login'))
+                setAuthError('')
+              }}
+            >
+              {authMode === 'login' ? 'Need an account? Register' : 'Already have an account? Sign in'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showBookmarks && user && (
+        <div className="bookmarks-panel">
+          <div className="bookmarks-header">
+            <strong>Saved Bookmarks ({bookmarks.length})</strong>
+            <button type="button" className="link-btn" onClick={() => setShowBookmarks(false)}>
+              Close
+            </button>
+          </div>
+          {bookmarks.length === 0 ? (
+            <p className="muted">No bookmarks yet. Click Save on any search result.</p>
+          ) : (
+            <ul className="bookmarks-list">
+              {bookmarks.map((b) => (
+                <li key={b.pageId}>
+                  <a href={b.url} target="_blank" rel="noreferrer">{b.title || b.url}</a>
+                  <button type="button" className="link-btn" onClick={() => toggleBookmark(b)}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="search-box">
         <form className="search-form" onSubmit={handleSubmit}>
@@ -146,7 +330,7 @@ export default function App() {
             onFocus={() => setShowSuggestions(true)}
             onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
             onKeyDown={handleKeyDown}
-            placeholder="Search Spring Boot docs (e.g. spring boot actuator)..."
+            placeholder='Search docs (try "spring boot" -gradle or redis data types)...'
           />
           <button className="search-btn" type="submit" disabled={loading}>
             {loading ? '...' : 'Search'}
@@ -244,20 +428,38 @@ export default function App() {
           {data.results.length === 0 ? (
             <p>No matching documents found.</p>
           ) : (
-            data.results.map((r) => (
-              <div className="result-card" key={r.pageId}>
-                <div className="result-top">
-                  <a className="result-title" href={r.url} target="_blank" rel="noreferrer">
-                    <HighlightedText text={r.title || r.url} query={activeQuery} />
-                  </a>
-                  <span className="score-badge">BM25 {r.score}</span>
+            data.results.map((r, idx) => {
+              const saved = bookmarkedIds.has(r.pageId)
+              return (
+                <div className="result-card" key={r.pageId}>
+                  <div className="result-top">
+                    <a
+                      className="result-title"
+                      href={r.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => recordClick(r.pageId, page * size + idx + 1)}
+                    >
+                      <HighlightedText text={r.title || r.url} query={activeQuery} />
+                    </a>
+                    <div className="result-actions">
+                      <button
+                        type="button"
+                        className={`bookmark-btn ${saved ? 'saved' : ''}`}
+                        onClick={() => toggleBookmark(r)}
+                      >
+                        {saved ? '★ Saved' : '☆ Save'}
+                      </button>
+                      <span className="score-badge">BM25 {r.score}</span>
+                    </div>
+                  </div>
+                  <div className="result-url">{r.url}</div>
+                  <p className="result-snippet">
+                    <HighlightedText text={r.snippet} query={activeQuery} />
+                  </p>
                 </div>
-                <div className="result-url">{r.url}</div>
-                <p className="result-snippet">
-                  <HighlightedText text={r.snippet} query={activeQuery} />
-                </p>
-              </div>
-            ))
+              )
+            })
           )}
 
           {totalPages > 1 && (
